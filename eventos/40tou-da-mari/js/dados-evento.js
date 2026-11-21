@@ -11,9 +11,9 @@ window.EVENTO_40TOU = {
   aniversario40: "2027-01-19",
   descricao: "Uma celebração especial para comemorar os 40 anos da Mari com energia, afeto e muita nostalgia.",
   evento: {
-    inicio: "2027-01-23T20:00:00-03:00",
+    inicio: "2027-01-23T22:00:00-03:00",
     dataExibicao: "23 de janeiro de 2027",
-    horarioExibicao: "20h",
+    horarioExibicao: "22h",
     local: "Bar Dellas",
     endereco: "Rua Pedro Ernesto, 5 · Gamboa · Rio de Janeiro · RJ · 20220-350",
     cidade: "Rio de Janeiro, RJ"
