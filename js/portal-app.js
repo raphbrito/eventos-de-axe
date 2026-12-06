@@ -5,6 +5,13 @@
   const currentRoute = () => location.hash.startsWith('#/') ? (location.hash.slice(2).split('?')[0] || 'inicio') : 'inicio';
   const publicUrl = slug => new URL(`eventos/${encodeURIComponent(slug)}/`, document.baseURI).href;
   const dashboardUrl = slug => `${publicUrl(slug)}dashboard.html`;
+  const initialParams = new URLSearchParams(location.search);
+  let resetToken = initialParams.get('view') === 'reset' ? initialParams.get('token') : null;
+  if (initialParams.get('view') === 'reset') {
+    initialParams.delete('view'); initialParams.delete('token');
+    const query = initialParams.toString();
+    history.replaceState(null, '', location.pathname + (query ? `?${query}` : '') + '#/redefinir-senha');
+  }
 
   function renderNavigation() {
     const logged = Boolean(Session.get());
@@ -43,7 +50,28 @@
   }
 
   function loginView() {
-    return `<section class="panel"><div class="page-heading"><div><p class="eyebrow">Acesso administrativo</p><h1>Entre na área de gestão</h1><p>Use suas credenciais para administrar seus eventos e convites.</p></div></div><form id="loginForm" class="form" novalidate><label>E-mail<input name="email" type="email" autocomplete="email" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><button class="button" type="submit">Entrar</button><p id="formMessage" class="message" role="status"></p></form></section>`;
+    return `<section class="panel"><div class="page-heading"><div><p class="eyebrow">Acesso administrativo</p><h1>Entre na área de gestão</h1><p>Use suas credenciais para administrar seus eventos e convites.</p></div></div><form id="loginForm" class="form" novalidate><label>E-mail<input name="email" type="email" autocomplete="email" required></label><label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><button class="button" type="submit">Entrar</button><a href="#/recuperar-senha">Esqueci minha senha</a><p id="formMessage" class="message" role="status"></p></form></section>`;
+  }
+
+  function forgotView() {
+    return `<section class="panel"><div class="page-heading"><div><p class="eyebrow">Acesso administrativo</p><h1>Recuperar senha</h1><p>Informe o e-mail cadastrado para receber as instruções.</p></div></div><form id="forgotForm" class="form"><label>E-mail<input name="email" type="email" autocomplete="email" required></label><button class="button" type="submit">Enviar instruções</button><p id="recoveryMessage" class="message" role="status"></p><a href="#/entrar">Voltar ao login</a></form></section>`;
+  }
+
+  function resetView() {
+    if (!resetToken) return `<section class="panel"><h1>Link indisponível</h1><p>Solicite um novo link de recuperação para redefinir sua senha.</p><a class="button" href="#/recuperar-senha">Solicitar novo link</a></section>`;
+    return `<section class="panel"><div class="page-heading"><div><p class="eyebrow">Acesso administrativo</p><h1>Crie uma nova senha</h1><p>Use pelo menos 8 caracteres, incluindo letras maiúsculas, minúsculas e número.</p></div></div><form id="resetForm" class="form"><label>Nova senha<input name="novaSenha" type="password" autocomplete="new-password" minlength="8" required></label><label>Confirme a nova senha<input name="confirmarSenha" type="password" autocomplete="new-password" minlength="8" required></label><button class="button" type="submit">Redefinir senha</button><p id="recoveryMessage" class="message" role="status"></p></form></section>`;
+  }
+
+  function bindRecovery() {
+    document.querySelector('#forgotForm')?.addEventListener('submit', async event => {
+      event.preventDefault(); const form = event.currentTarget; const message = document.querySelector('#recoveryMessage');
+      try { await Api.request('forgot-password', 'POST', Object.fromEntries(new FormData(form))); showMessage(message, 'Se este e-mail estiver cadastrado, você receberá as instruções. Verifique também o spam.'); } catch (error) { showMessage(message, error.message || 'Não foi possível solicitar a recuperação.', true); }
+    });
+    document.querySelector('#resetForm')?.addEventListener('submit', async event => {
+      event.preventDefault(); const form = event.currentTarget; const message = document.querySelector('#recoveryMessage'); const data = Object.fromEntries(new FormData(form));
+      if (data.novaSenha !== data.confirmarSenha) { showMessage(message, 'As senhas não coincidem.', true); return; }
+      try { await Api.request('reset-password', 'POST', { ...data, token: resetToken }); resetToken = null; form.reset(); form.innerHTML = '<p class="message success" role="status">Senha redefinida. Você já pode entrar com a nova senha.</p><a class="button" href="#/entrar">Ir para o login</a>'; } catch (error) { showMessage(message, error.message || 'Não foi possível redefinir a senha.', true); }
+    });
   }
 
   function adminView() {
@@ -134,7 +162,8 @@
   }
 
   function bindNavigation() { navigation.querySelector('[data-action="logout"]')?.addEventListener('click', () => { Session.clear(); location.hash = '#/'; }); }
-  function render() { const activeRoute = currentRoute(); renderNavigation(); app.innerHTML = activeRoute === 'entrar' ? loginView() : activeRoute === 'admin' ? adminView() : homeView(); bindNavigation(); if (activeRoute === 'entrar') bindLogin(); if (activeRoute === 'admin') bindAdmin(); if (activeRoute === 'inicio') loadPublicEvents(); }
+  function render() { const activeRoute = currentRoute(); renderNavigation(); app.innerHTML = activeRoute === 'entrar' ? loginView() : activeRoute === 'recuperar-senha' ? forgotView() : activeRoute === 'redefinir-senha' ? resetView() : activeRoute === 'admin' ? adminView() : homeView(); bindNavigation(); if (activeRoute === 'entrar') bindLogin(); if (activeRoute === 'recuperar-senha' || activeRoute === 'redefinir-senha') bindRecovery(); if (activeRoute === 'admin') bindAdmin(); if (activeRoute === 'inicio') loadPublicEvents(); }
   window.addEventListener('hashchange', () => { if (location.hash.startsWith('#/')) render(); });
   render();
 })();
+
